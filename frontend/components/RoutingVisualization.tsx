@@ -1,0 +1,14 @@
+import type { RoutingSnapshot, SimulationRun } from "@/lib/api";
+
+type Props = { snapshot: RoutingSnapshot; run: SimulationRun; edges?: { source: string; target: string; weight: number; directed?: boolean }[]; distanceVector?: boolean };
+
+export function RoutingVisualization({ snapshot, run, edges, distanceVector = false }: Props) {
+  if (distanceVector) return <DistanceVectorView snapshot={snapshot} />;
+  const nodes = Object.keys(snapshot.distances ?? {});
+  const graphEdges = edges;
+  return <div className="visual-stack"><div className="viz-summary"><span>STEP <strong>{snapshot.step}</strong></span><span>CURRENT <strong className="accent">{snapshot.current_node ?? "-"}</strong></span><span>VISITED <strong>{snapshot.visited?.length ?? 0}</strong></span></div><div className="graph-view">{nodes.map((node, index) => <div className={`graph-node node-${index % 6}${snapshot.current_node === node ? " current" : ""}${snapshot.visited?.includes(node) ? " visited" : ""}`} key={node} style={{ left: `${18 + (index % 3) * 34}%`, top: `${24 + Math.floor(index / 3) * 42}%` }}><strong>{node}</strong><small>{snapshot.distances?.[node] == null ? "∞" : snapshot.distances[node]}</small></div>)}{graphEdges?.map((edge, index) => <span className="graph-edge" key={`${edge.source}-${edge.target}-${index}`}>{edge.source} <i>{edge.weight}</i> {edge.target}</span>)}</div><div className="distance-table"><div className="viz-label">TENTATIVE DISTANCES</div>{nodes.map((node) => <div className={`distance-row${snapshot.relaxed_edge?.v === node ? " changed" : ""}`} key={node}><span>{node}</span><span>{snapshot.distances?.[node] == null ? "∞" : snapshot.distances[node]}</span><span>{snapshot.previous?.[node] ?? "-"}</span></div>)}</div>{snapshot.relaxed_edge && <div className="relaxation"><span>RELAXATION</span><strong>{snapshot.relaxed_edge.u} → {snapshot.relaxed_edge.v}</strong><b>{snapshot.relaxed_edge.old_distance ?? "∞"} → {snapshot.relaxed_edge.new_distance}</b></div>}</div>;
+}
+
+function DistanceVectorView({ snapshot }: { snapshot: RoutingSnapshot }) {
+  return <div className="visual-stack"><div className="viz-summary"><span>ROUND <strong>{snapshot.round ?? 0}</strong></span><span>STATUS <strong className="accent">{snapshot.converged ? "CONVERGED" : "UPDATING"}</strong></span><span>CHANGES <strong>{snapshot.updates?.length ?? 0}</strong></span></div><div className="dv-tables">{Object.entries(snapshot.tables ?? {}).map(([node, entries]) => <div className="dv-table" key={node}><div className="viz-label">NODE {node}</div><div className="dv-header"><span>DEST</span><span>COST</span><span>NEXT HOP</span></div>{entries.map((entry) => <div className={`dv-row${snapshot.updates?.some((update) => update.node === node && update.dest === entry.dest) ? " changed" : ""}`} key={entry.dest}><span>{entry.dest}</span><span>{entry.cost ?? "∞"}</span><span>{entry.next_hop ?? "-"}</span></div>)}</div>)}</div></div>;
+}
